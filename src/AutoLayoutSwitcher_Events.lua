@@ -65,12 +65,13 @@ frame:SetScript("OnEvent", function(self, event, ...)
         local addonName = ...
         if addonName == ADDON_NAME then
             ALS.InitializeDebug() -- Load debug state from SavedVariables
+            ALS.CharDB() -- Creates this character's settings on its first login
             ALS.HookLayoutChanges()
             print(ADDON_NAME .. " loaded. Use /als to configure.")
             self:UnregisterEvent("ADDON_LOADED")
         end
     elseif event == "EDIT_MODE_LAYOUTS_UPDATED" then
-        ALS.RevertMissingLayouts()
+        ALS.OnLayoutsUpdated()
     elseif event == "PLAYER_REGEN_ENABLED" then
         if ALS.IsDeferredSwitchPending() then
             ALS.TrySwitchLayout(true, event) -- forced retry after combat
@@ -90,7 +91,11 @@ frame:SetScript("OnEvent", function(self, event, ...)
             ALS.TrySwitchLayout(false, event)
         end
     elseif event == "PLAYER_SPECIALIZATION_CHANGED" then
-        ALS.TrySwitchLayout(true, event)
+        -- Also fires for party and raid members.
+        local unit = ...
+        if unit == "player" then
+            ALS.TrySwitchLayout(true, event)
+        end
     else
         ALS.TrySwitchLayout(false, event)
     end

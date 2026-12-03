@@ -4,6 +4,7 @@
 ## Author: PeluxGit
 ## Version: {current version}
 ## SavedVariables: AutoLayoutSwitcherDB
+## SavedVariablesPerCharacter: AutoLayoutSwitcherCharDB
 ## OptionalDeps: EllesmereUI
 ## Category: User Interface
 ## X-Website: https://github.com/PeluxGit/Auto-Layout-Switcher

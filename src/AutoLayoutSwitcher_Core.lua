@@ -3,6 +3,7 @@ local ADDON_NAME, ALS = ...
 
 local lastLoadoutID
 local deferredSwitchPending = false
+local waitingForLayouts = false
 
 function ALS.GetActiveLoadoutID()
 	if C_ClassTalents and C_ClassTalents.GetLastSelectedSavedConfigID then
@@ -58,6 +59,10 @@ local function LocateLayout(entry)
 	if not info then return end
 	entry.layoutName = info.layoutName
 	return entry.layoutIndex, info
+end
+
+local function LayoutsLoaded()
+	return EditModeManagerFrame and EditModeManagerFrame.layoutInfo ~= nil
 end
 
 local function SetActiveLayout(layoutIndex)
@@ -117,6 +122,16 @@ function ALS.TrySwitchLayout(force, triggerEvent)
 		return
 	end
 
+	-- Early in a login Edit Mode may not have its layouts yet: try again once it does.
+	if not LayoutsLoaded() then
+		ALS.DebugPrint("  Layouts not loaded yet, waiting for them")
+		waitingForLayouts = true
+		return
+	end
+	waitingForLayouts = false
+
+	local owned = ALS.GetOwnedLoadouts()
+	ALS.PruneOtherCharacters(owned, loadoutID)
 	ALS.RevertMissingLayouts()
 	local mappingEntry = ALS.GetMapping(loadoutID)
 	ALS.DebugPrint("  Direct ID mapping:", mappingEntry and "exists" or "nil")
@@ -127,18 +142,25 @@ function ALS.TrySwitchLayout(force, triggerEvent)
 		ALS.DebugPrint("    loadoutName:", mappingEntry.loadoutName)
 	end
 
-	if not mappingEntry and activeLoadoutName then
+	-- A loadout that was deleted and saved again gets a new ID: pick up the old loadout's
+	-- mapping by name, but only one from this spec whose loadout no longer exists, and only
+	-- when exactly one matches.
+	if not mappingEntry and activeLoadoutName and not ALS.CharDB().pruneLegacy then
 		ALS.DebugPrint("  Attempting name-based fallback for:", activeLoadoutName)
-		local allMappings = ALS.GetAllMappings()
-		for id, entry in pairs(allMappings) do
-			if entry.loadoutName == activeLoadoutName then
-				ALS.DebugPrint("  Name fallback matched! Stored ID:", id, "Active ID:", loadoutID)
-				mappingEntry = entry
-				break
+		local specID = owned[loadoutID]
+		local match, matches = nil, 0
+		for id, entry in pairs(ALS.GetAllMappings()) do
+			if not owned[id] and entry.loadoutName == activeLoadoutName
+				and (entry.specID == nil or entry.specID == specID) then
+				match = entry
+				matches = matches + 1
 			end
 		end
-		if not mappingEntry then
-			ALS.DebugPrint("  Name fallback found no match")
+		if matches == 1 then
+			ALS.DebugPrint("  Name fallback matched")
+			mappingEntry = match
+		else
+			ALS.DebugPrint("  Name fallback found", matches, "matches, not using any")
 		end
 	end
 	
@@ -163,7 +185,11 @@ function ALS.TrySwitchLayout(force, triggerEvent)
 	if needsSwitch then
 		if not InCombatLockdown() then
 			ALS.DebugPrint("  Calling SetActiveLayout with index:", desiredLayoutIndex)
-			SetActiveLayout(desiredLayoutIndex)
+			if not SetActiveLayout(desiredLayoutIndex) then
+				deferredSwitchPending = false
+				lastLoadoutID = loadoutID
+				return
+			end
 			local layoutLabel = desiredLayoutName or ("Layout " .. tostring(desiredLayoutIndex))
 			local loadoutLabel = activeLoadoutName or (mappingEntry and mappingEntry.loadoutName) or ("ID " .. tostring(loadoutID))
 			local msg = string.format("AutoLayoutSwitcher: Switched to layout '%s' for loadout '%s'", layoutLabel, loadoutLabel)
@@ -192,19 +218,27 @@ end
 -- and a default layout that no longer exists is cleared.
 function ALS.RevertMissingLayouts()
 	-- Until Edit Mode has loaded the layouts there is nothing to check against.
-	if not (EditModeManagerFrame and EditModeManagerFrame.layoutInfo) then return end
+	if not LayoutsLoaded() then return end
+	ALS.ApplyAccountLayoutRenames()
+	-- Settings copied from the account-wide ones may still hold other characters' loadouts,
+	-- whose layouts this character can't see: leave those alone.
+	local owned = ALS.CharDB().pruneLegacy and ALS.GetOwnedLoadouts()
 	for loadoutID, entry in pairs(ALS.GetAllMappings()) do
-		if not entry.useDefault and not LocateLayout(entry) then
+		if (not owned or owned[loadoutID]) and not entry.useDefault and not LocateLayout(entry) then
 			ALS.SaveMapping(loadoutID, nil, nil, true, entry.loadoutName)
 			print(string.format("AutoLayoutSwitcher: The layout for loadout '%s' no longer exists, so it now uses the default layout.",
 				entry.loadoutName or tostring(loadoutID)))
 		end
 	end
+	local db = ALS.CharDB()
 	local default = ALS.GetDefaultLayout()
 	if default and not LocateLayout(default) then
 		ALS.ClearDefaultLayout()
-		print("AutoLayoutSwitcher: The default layout no longer exists, so it has been cleared.")
+		if not db.legacyDefault then
+			print("AutoLayoutSwitcher: The default layout no longer exists, so it has been cleared.")
+		end
 	end
+	db.legacyDefault = nil
 end
 
 -- Edit Mode layouts have no lasting ID, so a rename has to be followed as it happens.
@@ -223,6 +257,11 @@ local function FollowRename(_, layoutIndex, layoutName)
 	local info = GetLayoutsRaw()[layoutIndex]
 	-- Edit Mode refuses invalid names; then nothing changed.
 	if oldName and info and info.layoutName == layoutName and oldName ~= layoutName then
+		ALS.ApplyAccountLayoutRenames()
+		-- Other characters share account layouts: they pick the rename up at their next login.
+		if info.layoutType == Enum.EditModeLayoutType.Account then
+			ALS.LogAccountLayoutRename(oldName, layoutName)
+		end
 		for _, entry in pairs(ALS.GetAllMappings()) do
 			if entry.layoutName == oldName then entry.layoutName = layoutName end
 		end
@@ -239,6 +278,39 @@ function ALS.HookLayoutChanges()
 	hooksecurefunc(EditModeManagerFrame, "DeleteLayout", SnapshotLayoutNames)
 	hooksecurefunc(EditModeManagerFrame, "RenameLayout", FollowRename)
 	SnapshotLayoutNames()
+end
+
+-- Loadout IDs of this character, each with its spec ID.
+function ALS.GetOwnedLoadouts()
+	local owned = {}
+	for i = 1, GetNumSpecializations() do
+		local specID = GetSpecializationInfo(i)
+		if specID then
+			for _, configID in ipairs(C_ClassTalents.GetConfigIDsBySpecID(specID) or {}) do
+				owned[configID] = specID
+			end
+		end
+	end
+	return owned
+end
+
+-- Settings copied from the account-wide ones hold every character's loadouts: drop the
+-- other characters' once this one's loadouts are known (its active loadout is among them).
+function ALS.PruneOtherCharacters(owned, activeLoadoutID)
+	local db = ALS.CharDB()
+	if not db.pruneLegacy or not owned[activeLoadoutID] then return end
+	for loadoutID in pairs(db.mappings) do
+		if not owned[loadoutID] then db.mappings[loadoutID] = nil end
+	end
+	db.pruneLegacy = nil
+end
+
+-- Edit Mode loaded or changed its layouts.
+function ALS.OnLayoutsUpdated()
+	ALS.RevertMissingLayouts()
+	if waitingForLayouts then
+		ALS.TrySwitchLayout(true, "EDIT_MODE_LAYOUTS_UPDATED")
+	end
 end
 
 -- Export deferredSwitchPending accessor for Events module
