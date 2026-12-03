@@ -58,15 +58,19 @@ frame:RegisterEvent("TRAIT_CONFIG_UPDATED")
 frame:RegisterEvent("TRAIT_CONFIG_LIST_UPDATED")
 frame:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
 frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+frame:RegisterEvent("EDIT_MODE_LAYOUTS_UPDATED")
 
 frame:SetScript("OnEvent", function(self, event, ...)
     if event == "ADDON_LOADED" then
         local addonName = ...
         if addonName == ADDON_NAME then
             ALS.InitializeDebug() -- Load debug state from SavedVariables
+            ALS.HookLayoutChanges()
             print(ADDON_NAME .. " loaded. Use /als to configure.")
             self:UnregisterEvent("ADDON_LOADED")
         end
+    elseif event == "EDIT_MODE_LAYOUTS_UPDATED" then
+        ALS.RevertMissingLayouts()
     elseif event == "PLAYER_REGEN_ENABLED" then
         if ALS.IsDeferredSwitchPending() then
             ALS.TrySwitchLayout(true, event) -- forced retry after combat

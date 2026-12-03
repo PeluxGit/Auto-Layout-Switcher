@@ -23,7 +23,8 @@ local function GetActiveLayoutInfo()
 end
 
 local function GetLayoutsRaw()
-	return EditModeManagerFrame:GetLayouts() or {}
+	local layoutInfo = EditModeManagerFrame and EditModeManagerFrame.layoutInfo
+	return layoutInfo and layoutInfo.layouts or {}
 end
 
 local function GetActiveLayoutIndex()
@@ -39,11 +40,24 @@ local function GetActiveLayoutIndex()
 	return nil
 end
 
-local function GetLayoutInfoByIndex(layoutIndex)
-	if not layoutIndex then return nil end
-	local info = GetLayoutsRaw()[layoutIndex]
-	if info then info.layoutIndex = layoutIndex end
-	return info
+-- Layouts are matched by name: adding or deleting a layout moves the ones after it in
+-- the list. Entries saved without a name fall back to their slot and take its name.
+local function LocateLayout(entry)
+	if not entry then return end
+	local layouts = GetLayoutsRaw()
+	if entry.layoutName then
+		for index, info in ipairs(layouts) do
+			if info.layoutName == entry.layoutName then
+				entry.layoutIndex = index
+				return index, info
+			end
+		end
+		return
+	end
+	local info = entry.layoutIndex and layouts[entry.layoutIndex]
+	if not info then return end
+	entry.layoutName = info.layoutName
+	return entry.layoutIndex, info
 end
 
 local function SetActiveLayout(layoutIndex)
@@ -61,14 +75,9 @@ local function SetActiveLayout(layoutIndex)
 end
 
 function ALS.ResolveDefaultLayout()
-	local entry = ALS.GetDefaultLayout()
-	if not entry or not entry.layoutIndex then return end
-	local info = GetLayoutInfoByIndex(entry.layoutIndex)
-	if not info then return end
-	if info.layoutName and entry.layoutName ~= info.layoutName then
-		ALS.SaveDefaultLayout(info.layoutIndex, info.layoutName)
-	end
-	return info.layoutIndex, info.layoutIndex, entry.layoutName or info.layoutName or ("Layout " .. info.layoutIndex)
+	local index, info = LocateLayout(ALS.GetDefaultLayout())
+	if not index then return end
+	return index, index, info.layoutName or ("Layout " .. index)
 end
 
 function ALS.ResolveMappingEntry(entry)
@@ -77,13 +86,9 @@ function ALS.ResolveMappingEntry(entry)
 		local layoutIndex, _, layoutName = ALS.ResolveDefaultLayout()
 		return layoutIndex, layoutIndex, layoutName, true
 	end
-	if not entry.layoutIndex then return end
-	local info = GetLayoutInfoByIndex(entry.layoutIndex)
-	if not info then return end
-	if info.layoutName and entry.layoutName ~= info.layoutName then
-		entry.layoutName = info.layoutName
-	end
-	return info.layoutIndex, info.layoutIndex, entry.layoutName or info.layoutName or ("Layout " .. info.layoutIndex)
+	local index, info = LocateLayout(entry)
+	if not index then return end
+	return index, index, info.layoutName or ("Layout " .. index)
 end
 
 function ALS.TrySwitchLayout(force, triggerEvent)
@@ -112,6 +117,7 @@ function ALS.TrySwitchLayout(force, triggerEvent)
 		return
 	end
 
+	ALS.RevertMissingLayouts()
 	local mappingEntry = ALS.GetMapping(loadoutID)
 	ALS.DebugPrint("  Direct ID mapping:", mappingEntry and "exists" or "nil")
 	if mappingEntry then
@@ -180,6 +186,59 @@ function ALS.TrySwitchLayout(force, triggerEvent)
 	
 	-- Always update lastLoadoutID after processing to prevent duplicate switches
 	lastLoadoutID = loadoutID
+end
+
+-- Loadouts mapped to a layout that no longer exists go back to the default layout,
+-- and a default layout that no longer exists is cleared.
+function ALS.RevertMissingLayouts()
+	-- Until Edit Mode has loaded the layouts there is nothing to check against.
+	if not (EditModeManagerFrame and EditModeManagerFrame.layoutInfo) then return end
+	for loadoutID, entry in pairs(ALS.GetAllMappings()) do
+		if not entry.useDefault and not LocateLayout(entry) then
+			ALS.SaveMapping(loadoutID, nil, nil, true, entry.loadoutName)
+			print(string.format("AutoLayoutSwitcher: The layout for loadout '%s' no longer exists, so it now uses the default layout.",
+				entry.loadoutName or tostring(loadoutID)))
+		end
+	end
+	local default = ALS.GetDefaultLayout()
+	if default and not LocateLayout(default) then
+		ALS.ClearDefaultLayout()
+		print("AutoLayoutSwitcher: The default layout no longer exists, so it has been cleared.")
+	end
+end
+
+-- Edit Mode layouts have no lasting ID, so a rename has to be followed as it happens.
+-- The snapshot of names by slot tells which name a renamed layout had before.
+local layoutNamesBySlot = {}
+
+local function SnapshotLayoutNames()
+	wipe(layoutNamesBySlot)
+	for index, info in ipairs(GetLayoutsRaw()) do
+		layoutNamesBySlot[index] = info.layoutName
+	end
+end
+
+local function FollowRename(_, layoutIndex, layoutName)
+	local oldName = layoutNamesBySlot[layoutIndex]
+	local info = GetLayoutsRaw()[layoutIndex]
+	-- Edit Mode refuses invalid names; then nothing changed.
+	if oldName and info and info.layoutName == layoutName and oldName ~= layoutName then
+		for _, entry in pairs(ALS.GetAllMappings()) do
+			if entry.layoutName == oldName then entry.layoutName = layoutName end
+		end
+		local default = ALS.GetDefaultLayout()
+		if default and default.layoutName == oldName then default.layoutName = layoutName end
+	end
+	SnapshotLayoutNames()
+end
+
+function ALS.HookLayoutChanges()
+	if not EditModeManagerFrame then return end
+	hooksecurefunc(EditModeManagerFrame, "UpdateLayoutInfo", SnapshotLayoutNames)
+	hooksecurefunc(EditModeManagerFrame, "MakeNewLayout", SnapshotLayoutNames)
+	hooksecurefunc(EditModeManagerFrame, "DeleteLayout", SnapshotLayoutNames)
+	hooksecurefunc(EditModeManagerFrame, "RenameLayout", FollowRename)
+	SnapshotLayoutNames()
 end
 
 -- Export deferredSwitchPending accessor for Events module

@@ -8,7 +8,7 @@ local DEFAULT_VALUE = "ALS_DEFAULT"
 local MODULE_KEY = "General"
 
 local function LayoutChoices(layouts, firstValues, firstLabels)
-    local values, order = {}, {}
+    local values, order = { _noLoc = true }, {}
     for i, v in ipairs(firstValues) do
         values[v] = firstLabels[i]
         order[#order + 1] = v
@@ -54,7 +54,7 @@ local function LoadoutCfg(layouts, loadout)
             local entry = ALS.GetMapping(loadout.id)
             if not entry then return NONE_VALUE end
             if entry.useDefault then return DEFAULT_VALUE end
-            return entry.layoutIndex
+            return (ALS.ResolveMappingEntry(entry)) or DEFAULT_VALUE
         end,
         setValue = function(v)
             if v == NONE_VALUE then
@@ -74,6 +74,7 @@ end
 local function BuildPage(_, parent, yOffset)
     local W = EllesmereUI.Widgets
     local blank = EllesmereUI.BlankRowCfg and EllesmereUI.BlankRowCfg() or { type = "label", text = "" }
+    ALS.RevertMissingLayouts()
     local layouts = ALS.GetLayouts()
     local y = yOffset
     local _, h
@@ -85,7 +86,7 @@ local function BuildPage(_, parent, yOffset)
 
     for _, spec in ipairs(ALS.GetSpecs()) do
         _, h = W:Spacer(parent, y, 8); y = y - h
-        _, h = W:SectionHeader(parent, spec.name:upper(), y); y = y - h
+        _, h = W:SectionHeader(parent, spec.name or "", y); y = y - h
         local loadouts = ALS.GetLoadoutsForSpec(spec.id)
         if #loadouts == 0 then
             _, h = W:DualRow(parent, y, { type = "label", text = "No saved loadouts" }, blank); y = y - h

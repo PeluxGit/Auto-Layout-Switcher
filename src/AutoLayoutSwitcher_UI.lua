@@ -108,6 +108,7 @@ local function ExpandDropdownClickArea(dropdown)
 end
 
 local function RefreshPanel()
+    ALS.RevertMissingLayouts()
     local y = -8
     content:SetWidth(scrollFrame:GetWidth())
     local layouts = GetLayouts()
