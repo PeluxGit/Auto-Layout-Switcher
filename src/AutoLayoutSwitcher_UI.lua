@@ -305,8 +305,7 @@ local function OpenInEUI()
         return
     end
     if SettingsPanel and SettingsPanel:IsShown() then
-        -- Blizzard's own close: it applies pending changes, or asks first about unapplied ones.
-        SettingsPanel:Close(true)
+        HideUIPanel(SettingsPanel)
         if SettingsPanel:IsShown() then return end
     end
     EllesmereUI.OpenPlugin(ADDON_NAME)

@@ -14,7 +14,6 @@
 ### Fixed
 
 - Adding or deleting an Edit Mode layout no longer points loadouts at the wrong layout. Loadouts now find their layout by name, and renaming a layout in Edit Mode keeps its loadouts on it.
-
 - The options panel now scrolls when you have more loadouts than fit, instead of running past the bottom of the window.
 - The layout switch at login no longer gets skipped when Edit Mode loads its layouts late.
 - A party or raid member changing spec no longer switches your layout back to the mapped one.
