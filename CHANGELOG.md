@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- The options panel now scrolls when you have more loadouts than fit, instead of running past the bottom of the window.
+
 ## [2026-10-20]
 
 ### Changed

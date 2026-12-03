@@ -9,6 +9,17 @@ local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 title:SetPoint("TOPLEFT", 16, -16)
 title:SetText("Auto Layout Switcher")
 
+local scrollFrame = CreateFrame("ScrollFrame", "AutoLayoutSwitcherOptionsScrollFrame", panel, "UIPanelScrollFrameTemplate")
+scrollFrame:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -40)
+scrollFrame:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -30, 8)
+
+local content = CreateFrame("Frame", nil, scrollFrame)
+content:SetSize(1, 1)
+scrollFrame:SetScrollChild(content)
+scrollFrame:SetScript("OnSizeChanged", function(self, width)
+    content:SetWidth(width)
+end)
+
 local function GetSpecs()
     local specs = {}
     for i = 1, GetNumSpecializations() do
@@ -93,7 +104,8 @@ local function ExpandDropdownClickArea(dropdown)
 end
 
 local function RefreshPanel()
-    local y = -48
+    local y = -8
+    content:SetWidth(scrollFrame:GetWidth())
     local layouts = GetLayouts()
     
     ALS.DebugPrint("Found " .. #layouts .. " layouts")
@@ -104,7 +116,7 @@ local function RefreshPanel()
         specLabelCount = specLabelCount + 1
         local label = specLabels[specLabelCount]
         if not label then
-            label = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+            label = content:CreateFontString(nil, "ARTWORK", "GameFontNormal")
             specLabels[specLabelCount] = label
         else
             label:Show()
@@ -117,7 +129,7 @@ local function RefreshPanel()
         loadoutLabelCount = loadoutLabelCount + 1
         local label = loadoutLabels[loadoutLabelCount]
         if not label then
-            label = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+            label = content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
             loadoutLabels[loadoutLabelCount] = label
         else
             label:Show()
@@ -131,7 +143,7 @@ local function RefreshPanel()
         local dd = dropdowns[dropdownCount]
         if not dd then
             local name = string.format("ALSLayoutDropdown%d", dropdownCount)
-            dd = CreateFrame("Frame", name, panel, "UIDropDownMenuTemplate")
+            dd = CreateFrame("Frame", name, content, "UIDropDownMenuTemplate")
             dropdowns[dropdownCount] = dd
         else
             dd:Show()
@@ -143,11 +155,11 @@ local function RefreshPanel()
     end
 
     if not defaultLabel then
-        defaultLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+        defaultLabel = content:CreateFontString(nil, "ARTWORK", "GameFontNormal")
         defaultLabel:SetText("Default layout")
     end
     if not defaultDropdown then
-        defaultDropdown = CreateFrame("Frame", "ALSDefaultLayoutDropdown", panel, "UIDropDownMenuTemplate")
+        defaultDropdown = CreateFrame("Frame", "ALSDefaultLayoutDropdown", content, "UIDropDownMenuTemplate")
     end
     SkinDropdownWithElvUI(defaultDropdown)
     ExpandDropdownClickArea(defaultDropdown)
@@ -159,7 +171,7 @@ local function RefreshPanel()
 
     defaultDropdown:Show()
     defaultDropdown:ClearAllPoints()
-    defaultDropdown:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -16, y)
+    defaultDropdown:SetPoint("TOPRIGHT", content, "TOPRIGHT", -4, y)
     defaultDropdown.layouts = layouts
     defaultDropdown.initialize = function(self)
         local selectedLayoutIndex = select(1, ALS.ResolveDefaultLayout())
@@ -206,7 +218,7 @@ local function RefreshPanel()
             loadoutLabel:SetText(loadout.name)
 
             local dd = AcquireDropdown()
-            dd:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -16, y)
+            dd:SetPoint("TOPRIGHT", content, "TOPRIGHT", -4, y)
             dd.loadoutID = loadout.id
             dd.loadoutName = loadout.name
             dd.layouts = layouts
@@ -274,6 +286,9 @@ local function RefreshPanel()
     for i = specLabelCount + 1, #specLabels do specLabels[i]:Hide() end
     for i = loadoutLabelCount + 1, #loadoutLabels do loadoutLabels[i]:Hide() end
     for i = dropdownCount + 1, #dropdowns do dropdowns[i]:Hide() end
+
+    content:SetHeight(-y + 8)
+    scrollFrame:UpdateScrollChildRect()
 end
 
 panel:SetScript("OnShow", RefreshPanel)
