@@ -11,7 +11,7 @@ Automatically swaps your Edit Mode layout whenever you activate a different tale
 
 ### Options Panel
 
-1. Open `Game Menu > Options > AddOns > Auto Layout Switcher`.
+1. Open `Game Menu > Options > AddOns > Auto Layout Switcher`, or with EllesmereUI installed, the **Auto Layout Switcher** section of the EllesmereUI options.
 2. Use the **Default layout** dropdown to choose which Edit Mode layout should be used whenever a loadout is set to `Default`. (Pick `Not set` to clear it.)
 3. In the per-loadout table, choose one of the following for each loadout:
    - `None (do not switch)` – never change layouts when that loadout activates.
@@ -21,7 +21,7 @@ Automatically swaps your Edit Mode layout whenever you activate a different tale
 
 ### Slash Commands
 
-- `/als` or `/als open` - Jump straight to the options panel.
+- `/als` or `/als open` - Jump straight to the options panel (the EllesmereUI page when EllesmereUI is installed).
 - `/als list` - Print all current mappings along with their layout slot/ID.
 
 ## Notes

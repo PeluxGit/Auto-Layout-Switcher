@@ -96,7 +96,9 @@ SLASH_AUTOLAYOUTSWITCHER1 = "/als"
 SlashCmdList["AUTOLAYOUTSWITCHER"] = function(msg)
     msg = msg:match("^%s*(.-)%s*$") or ""
     if msg == "" or msg == "open" then
-        if Settings and Settings.OpenToCategory and ALS_SettingsCategory then
+        if ALS.euiRegistered then
+            EllesmereUI.OpenPlugin(ADDON_NAME)
+        elseif Settings and Settings.OpenToCategory and ALS_SettingsCategory then
             Settings.OpenToCategory(ALS_SettingsCategory:GetID())
         end
         return

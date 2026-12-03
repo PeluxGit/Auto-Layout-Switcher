@@ -4,6 +4,7 @@
 ## Author: PeluxGit
 ## Version: {current version}
 ## SavedVariables: AutoLayoutSwitcherDB
+## OptionalDeps: EllesmereUI
 ## Category: User Interface
 ## X-Website: https://github.com/PeluxGit/Auto-Layout-Switcher
 ## X-Curse-Project-ID: 1388849
@@ -12,4 +13,5 @@ src/AutoLayoutSwitcher_DB.lua
 src/AutoLayoutSwitcher_Debug.lua
 src/AutoLayoutSwitcher_Core.lua
 src/AutoLayoutSwitcher_UI.lua
+src/AutoLayoutSwitcher_EUI.lua
 src/AutoLayoutSwitcher_Events.lua

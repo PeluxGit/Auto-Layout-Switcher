@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- With EllesmereUI installed, the options are on an Auto Layout Switcher page in the EllesmereUI options. `/als` and the entry in the AddOns settings both take you there.
+
 ### Fixed
 
 - The options panel now scrolls when you have more loadouts than fit, instead of running past the bottom of the window.

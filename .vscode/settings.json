@@ -24,6 +24,8 @@
     "Settings",
     "EditModeManagerFrame",
     "TEXTURE_ITEM_QUEST_BANG",
-    "TEXTURE_ITEM_QUEST_BORDER"
+    "TEXTURE_ITEM_QUEST_BORDER",
+    "SettingsPanel",
+    "EllesmereUI"
   ]
 }

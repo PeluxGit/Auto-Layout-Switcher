@@ -60,6 +60,10 @@ local function GetLayouts()
     return out
 end
 
+ALS.GetSpecs = GetSpecs
+ALS.GetLoadoutsForSpec = GetLoadoutsForSpec
+ALS.GetLayouts = GetLayouts
+
 local dropdowns = {}
 local specLabels = {}
 local loadoutLabels = {}
@@ -291,7 +295,38 @@ local function RefreshPanel()
     scrollFrame:UpdateScrollChildRect()
 end
 
-panel:SetScript("OnShow", RefreshPanel)
+-- With EllesmereUI, the options live in its panel: this one only sends the player there.
+local euiNote, euiButton
+
+local function OpenInEUI()
+    if InCombatLockdown() then return end
+    HideUIPanel(SettingsPanel)
+    EllesmereUI.OpenPlugin(ADDON_NAME)
+end
+
+local function ShowEUIRedirect()
+    scrollFrame:Hide()
+    if not euiNote then
+        euiNote = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        euiNote:SetPoint("TOPLEFT", 24, -56)
+        euiNote:SetText("These options are in the EllesmereUI options panel.")
+        euiButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+        euiButton:SetSize(200, 24)
+        euiButton:SetPoint("TOPLEFT", euiNote, "BOTTOMLEFT", 0, -12)
+        euiButton:SetText("Open in EllesmereUI")
+        euiButton:SetScript("OnClick", OpenInEUI)
+    end
+    -- Out of combat, go straight there once the settings panel has finished opening.
+    C_Timer.After(0, OpenInEUI)
+end
+
+panel:SetScript("OnShow", function()
+    if ALS.euiRegistered then
+        ShowEUIRedirect()
+    else
+        RefreshPanel()
+    end
+end)
 
 -- Register with the new Settings API (Dragonflight+)
 ALS_SettingsCategory = Settings.RegisterCanvasLayoutCategory(panel, "Auto Layout Switcher")
