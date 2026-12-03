@@ -296,29 +296,33 @@ local function RefreshPanel()
     scrollFrame:UpdateScrollChildRect()
 end
 
--- With EllesmereUI, the options live in its panel: this one only sends the player there.
-local euiNote, euiButton
+-- With EllesmereUI, the options live in its panel: this page is a button that opens them.
+local euiNote
 
 local function OpenInEUI()
-    if InCombatLockdown() then return end
-    HideUIPanel(SettingsPanel)
+    if InCombatLockdown() then
+        print("AutoLayoutSwitcher: The options can't open in combat.")
+        return
+    end
+    if SettingsPanel and SettingsPanel:IsShown() then
+        -- Blizzard's own close: it applies pending changes, or asks first about unapplied ones.
+        SettingsPanel:Close(true)
+        if SettingsPanel:IsShown() then return end
+    end
     EllesmereUI.OpenPlugin(ADDON_NAME)
 end
 
 local function ShowEUIRedirect()
     scrollFrame:Hide()
-    if not euiNote then
-        euiNote = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-        euiNote:SetPoint("TOPLEFT", 24, -56)
-        euiNote:SetText("These options are in the EllesmereUI options panel.")
-        euiButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-        euiButton:SetSize(200, 24)
-        euiButton:SetPoint("TOPLEFT", euiNote, "BOTTOMLEFT", 0, -12)
-        euiButton:SetText("Open in EllesmereUI")
-        euiButton:SetScript("OnClick", OpenInEUI)
-    end
-    -- Out of combat, go straight there once the settings panel has finished opening.
-    C_Timer.After(0, OpenInEUI)
+    if euiNote then return end
+    euiNote = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    euiNote:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
+    euiNote:SetText("Settings are in the EllesmereUI options. You can also type /als.")
+    local button = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    button:SetSize(240, 24)
+    button:SetPoint("TOPLEFT", euiNote, "BOTTOMLEFT", 0, -14)
+    button:SetText("Open Auto Layout Switcher options")
+    button:SetScript("OnClick", OpenInEUI)
 end
 
 panel:SetScript("OnShow", function()

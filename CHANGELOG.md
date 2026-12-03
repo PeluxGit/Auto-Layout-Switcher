@@ -4,7 +4,7 @@
 
 ### Added
 
-- With EllesmereUI installed, the options are on an Auto Layout Switcher page in the EllesmereUI options. `/als` and the entry in the AddOns settings both take you there.
+- With EllesmereUI installed, ALS acts as a plugin.  The options are on an Auto Layout Switcher page in the EllesmereUI options. `/als` opens it instead of the usual addon settings.
 
 ### Changed
 
